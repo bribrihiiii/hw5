@@ -21,7 +21,7 @@ SearchResult Search::findShipwreck()
   int numRobots = mothership.getRobotCount();
   seafloorSurvey.number_of_robots = numRobots;
 
-  // ---------- STEP 1: figure out where the abysses are ----------
+
   // every robot starts out being able to go the whole tether
   for (int i = 0; i < numRobots; i++)
   {
@@ -43,7 +43,6 @@ SearchResult Search::findShipwreck()
     }
   }
 
-  // ---------- STEP 2: put all the robots in the priority queue ----------
   for (int i = 0; i < numRobots; i++)
   {
     if (mothership.getRobotPosition(i) < maxSegment[i])
@@ -63,7 +62,6 @@ SearchResult Search::findShipwreck()
   }
   */
 
-  // ---------- STEP 3: actually search ----------
   while (!pq.empty())
   {
     RobotInfo current = pq.top();
@@ -71,9 +69,7 @@ SearchResult Search::findShipwreck()
 
     int robot = current.robotNum;
 
-    // the queue might have old info in it bc i cant change stuff thats already
-    // in a priority queue. so if the info doesnt match anymore just skip it
-    // (a newer one should be in there somewhere)
+    
     if (current.position != mothership.getRobotPosition(robot))
     {
       continue;
@@ -179,8 +175,7 @@ SearchResult Search::findShipwreck()
         }
       }
 
-      // should i keep driving this robot or switch?
-      // switching is 200 ticks so always do at least 4 drives first
+     
       if (drives < 4)
       {
         keepGoing = true;

@@ -41,7 +41,7 @@ int SeafloorSurvey::getSignalStrength(Location location) const
   int robot = location.robot;
   int seg = location.segment;
 
-  // ---- the robot itself ----
+  // the robot itself
   if (debrisMap.count(robot) > 0)
   {
     const vector<int> &theList = debrisMap.at(robot);
@@ -66,7 +66,7 @@ int SeafloorSurvey::getSignalStrength(Location location) const
     return total;
   }
 
-  // ---- left robot ----
+  // left robot 
   int left_robot;
   if (robot == 0)
   {
@@ -95,7 +95,7 @@ int SeafloorSurvey::getSignalStrength(Location location) const
     }
   }
 
-  // ---- right robot ----
+  // right robot
   int right_robot;
   if (robot == number_of_robots - 1)
   {

@@ -21,7 +21,7 @@ struct RobotInfo
 };
 
 // for the priority queue. took me forever to get this right
-// (if it returns true then a goes BELOW b in the queue)
+// if it returns true then a goes BELOW b in the queue
 struct CompareRobots
 {
   bool operator()(const RobotInfo &a, const RobotInfo &b) const
@@ -54,14 +54,14 @@ struct CompareRobots
 class Search
 {
 public:
-  explicit Search(Mothership &mothership); // REQUIRED
+  explicit Search(Mothership &mothership); 
 
-  SearchResult findShipwreck(); // REQUIRED
+  SearchResult findShipwreck(); 
 
 private:
   Mothership &mothership; // REQUIRED
 
-  SeafloorSurvey seafloorSurvey; // OPTIONAL
+  SeafloorSurvey seafloorSurvey; 
 
   std::vector<int> maxSegment; // how far each robot can go before the abyss
   std::priority_queue<RobotInfo, std::vector<RobotInfo>, CompareRobots> pq;
