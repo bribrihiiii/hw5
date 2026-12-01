@@ -4,6 +4,8 @@
 
 #include "seafloor_survey.h"
 
+#include <algorithm>
+
 using namespace std;
 
 void SeafloorSurvey::recordDebris(Location location)
@@ -11,18 +13,21 @@ void SeafloorSurvey::recordDebris(Location location)
   int robot = location.robot;
   int seg = location.segment;
 
-  // make a list for the robot if it dosent have one yet
-  if (debrisMap.count(robot) == 0)
+  // make the big list if it isnt made yet
+  if ((int)debrisList.size() < number_of_robots)
   {
-    vector<int> newList;
-    debrisMap[robot] = newList;
+    debrisList.resize(number_of_robots);
+  }
+  if (robot < 0 || robot >= (int)debrisList.size())
+  {
+    return; // shouldnt happen
   }
 
   // check its not already in there
   bool alreadyInList = false;
-  if (debrisMap[robot].size() > 0)
+  if (debrisList[robot].size() > 0)
   {
-    if (debrisMap[robot][debrisMap[robot].size() - 1] == seg)
+    if (debrisList[robot][debrisList[robot].size() - 1] == seg)
     {
       alreadyInList = true;
     }
@@ -30,8 +35,32 @@ void SeafloorSurvey::recordDebris(Location location)
 
   if (alreadyInList == false)
   {
-    debrisMap[robot].push_back(seg);
+    debrisList[robot].push_back(seg);
   }
+}
+
+// counts how much debris one robot found between seg-500 and seg+500
+int SeafloorSurvey::countOneRobot(int robot, int seg) const
+{
+  if (robot < 0 || robot >= (int)debrisList.size())
+  {
+    return 0;
+  }
+  if (debrisList[robot].size() == 0)
+  {
+    return 0;
+  }
+
+  const vector<int> &theList = debrisList[robot];
+
+  // the list is already sorted bc robots only go forward so i can use
+  // lower_bound and upper_bound (found these on cppreference, they do binary search)
+  // before i was looping through the whole list and it was super slow
+  auto startOfRange = lower_bound(theList.begin(), theList.end(), seg - 500);
+  auto endOfRange = upper_bound(theList.begin(), theList.end(), seg + 500);
+
+  int howMany = endOfRange - startOfRange;
+  return howMany;
 }
 
 int SeafloorSurvey::getSignalStrength(Location location) const
@@ -41,32 +70,14 @@ int SeafloorSurvey::getSignalStrength(Location location) const
   int robot = location.robot;
   int seg = location.segment;
 
-  // the robot itself
-  if (debrisMap.count(robot) > 0)
-  {
-    const vector<int> &theList = debrisMap.at(robot);
-    int i = theList.size() - 1;
-    // start from the end bc the newest debris is closest
-    while (i >= 0)
-    {
-      if (theList[i] < seg - 500)
-      {
-        break; // everything else is too far back
-      }
-      if (theList[i] <= seg + 500)
-      {
-        total = total + 1;
-      }
-      i = i - 1;
-    }
-  }
+  total = total + countOneRobot(robot, seg);
 
   if (number_of_robots < 2)
   {
     return total;
   }
 
-  // left robot 
+
   int left_robot;
   if (robot == 0)
   {
@@ -76,26 +87,9 @@ int SeafloorSurvey::getSignalStrength(Location location) const
   {
     left_robot = robot - 1;
   }
+  total = total + countOneRobot(left_robot, seg);
 
-  if (debrisMap.count(left_robot) > 0)
-  {
-    const vector<int> &theList = debrisMap.at(left_robot);
-    int i = theList.size() - 1;
-    while (i >= 0)
-    {
-      if (theList[i] < seg - 500)
-      {
-        break;
-      }
-      if (theList[i] <= seg + 500)
-      {
-        total = total + 1;
-      }
-      i = i - 1;
-    }
-  }
 
-  // right robot
   int right_robot;
   if (robot == number_of_robots - 1)
   {
@@ -106,28 +100,10 @@ int SeafloorSurvey::getSignalStrength(Location location) const
     right_robot = robot + 1;
   }
 
-  // if theres only 2 robots left and right are the same one so skip it
-  if (right_robot == left_robot)
+  // if theres only 2 robots left and right are the same one so dont count it twice
+  if (right_robot != left_robot)
   {
-    return total;
-  }
-
-  if (debrisMap.count(right_robot) > 0)
-  {
-    const vector<int> &theList = debrisMap.at(right_robot);
-    int i = theList.size() - 1;
-    while (i >= 0)
-    {
-      if (theList[i] < seg - 500)
-      {
-        break;
-      }
-      if (theList[i] <= seg + 500)
-      {
-        total = total + 1;
-      }
-      i = i - 1;
-    }
+    total = total + countOneRobot(right_robot, seg);
   }
 
   return total;

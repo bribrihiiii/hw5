@@ -15,31 +15,23 @@
 
 struct RobotInfo
 {
-  int signal;
-  int position;
+  long long score; 
   int robotNum;
+  int version;     // to tell if this is old info
 };
 
 // for the priority queue. took me forever to get this right
-// if it returns true then a goes BELOW b in the queue
+// (if it returns true then a goes BELOW b in the queue)
+// i want the SMALLEST score on top
 struct CompareRobots
 {
   bool operator()(const RobotInfo &a, const RobotInfo &b) const
   {
-    if (a.signal < b.signal)
+    if (a.score > b.score)
     {
       return true;
     }
-    if (a.signal > b.signal)
-    {
-      return false;
-    }
-    // same signal so whoever went less far goes first
-    if (a.position > b.position)
-    {
-      return true;
-    }
-    if (a.position < b.position)
+    if (a.score < b.score)
     {
       return false;
     }
@@ -59,11 +51,12 @@ public:
   SearchResult findShipwreck(); 
 
 private:
-  Mothership &mothership; // REQUIRED
+  Mothership &mothership; 
 
   SeafloorSurvey seafloorSurvey; 
 
-  std::vector<int> maxSegment; // how far each robot can go before the abyss
+  std::vector<int> maxSegment;     // how far each robot can go before the abyss
+  std::vector<int> robotVersion;   // goes up by 1 every time i put the robot in the queue
   std::priority_queue<RobotInfo, std::vector<RobotInfo>, CompareRobots> pq;
 
   // int robotsExplored = 0; // dont need this anymore

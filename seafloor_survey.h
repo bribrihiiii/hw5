@@ -5,7 +5,6 @@
 #pragma once
 
 #include <vector>
-#include <map>
 
 #include "mothership.h"
 
@@ -19,7 +18,10 @@ public:
 
 private:
   //std::vector<Location> debrisLocations; // old way, was too slow
+  //std::map<int, std::vector<int>> debrisMap; // 2nd try, also kinda slow
 
-  // robot number -> all the segments that robot found debris at
-  std::map<int, std::vector<int>> debrisMap;
+  // debrisList[robot] = all the segments that robot found debris at (in order)
+  std::vector<std::vector<int>> debrisList;
+
+  int countOneRobot(int robot, int seg) const;
 };

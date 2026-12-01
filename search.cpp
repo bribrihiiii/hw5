@@ -11,6 +11,13 @@ using namespace std;
 
 bool DEBUG = false; // turn on to print stuff
 
+// every 1 debris near a robot lets it get this many segments ahead of the others
+int DEBRIS_BONUS = 2000;
+
+// only switch robots if someone else is better by more than this much
+// (bc switching costs 200 ticks so i dont want to switch all the time)
+int SWITCH_EXTRA = 2500;
+
 Search::Search(Mothership &mothership)
     : mothership(mothership)
 {
@@ -26,6 +33,7 @@ SearchResult Search::findShipwreck()
   for (int i = 0; i < numRobots; i++)
   {
     maxSegment.push_back(TETHER_LENGTH);
+    robotVersion.push_back(0);
   }
 
   const vector<Location> &abysses = mothership.getAbysses();
@@ -48,9 +56,9 @@ SearchResult Search::findShipwreck()
     if (mothership.getRobotPosition(i) < maxSegment[i])
     {
       RobotInfo info;
-      info.signal = 0;
-      info.position = mothership.getRobotPosition(i);
+      info.score = mothership.getRobotPosition(i); // no debris yet so score is just the position
       info.robotNum = i;
+      info.version = 0;
       pq.push(info);
     }
   }
@@ -62,6 +70,11 @@ SearchResult Search::findShipwreck()
   }
   */
 
+  /* 2nd try - sorted by signal first. this was BAD bc robots would follow a
+     little trail of debris forever and go way too far. now the score is
+     position minus a bonus for debris so they can only get a little ahead */
+
+
   while (!pq.empty())
   {
     RobotInfo current = pq.top();
@@ -69,16 +82,8 @@ SearchResult Search::findShipwreck()
 
     int robot = current.robotNum;
 
-    
-    if (current.position != mothership.getRobotPosition(robot))
-    {
-      continue;
-    }
-    Location tempLoc;
-    tempLoc.robot = robot;
-    tempLoc.segment = mothership.getRobotPosition(robot);
-    int signalNow = seafloorSurvey.getSignalStrength(tempLoc);
-    if (signalNow != current.signal)
+
+    if (current.version != robotVersion[robot])
     {
       continue;
     }
@@ -95,10 +100,9 @@ SearchResult Search::findShipwreck()
 
     if (DEBUG == true)
     {
-      cout << "using robot " << robot << " signal " << current.signal << endl;
+      cout << "using robot " << robot << " score " << current.score << endl;
     }
 
-    int drives = 0;
     bool keepGoing = true;
     while (keepGoing == true)
     {
@@ -116,7 +120,6 @@ SearchResult Search::findShipwreck()
       }
 
       DriveResult result = mothership.driveActiveRobot(amount);
-      drives++;
 
       if (result.reason == DriveStopReason::ShipwreckFound)
       {
@@ -139,7 +142,7 @@ SearchResult Search::findShipwreck()
         seafloorSurvey.recordDebris(debrisLoc);
 
         // the robots next to this one have a different signal now
-        // so put them in the queue again with the new signal
+        // so put them in the queue again with a new score
         int leftOne = robot - 1;
         if (leftOne < 0)
         {
@@ -156,10 +159,12 @@ SearchResult Search::findShipwreck()
           Location l;
           l.robot = leftOne;
           l.segment = mothership.getRobotPosition(leftOne);
+          int leftSignal = seafloorSurvey.getSignalStrength(l);
+          robotVersion[leftOne] = robotVersion[leftOne] + 1;
           RobotInfo leftInfo;
-          leftInfo.signal = seafloorSurvey.getSignalStrength(l);
-          leftInfo.position = mothership.getRobotPosition(leftOne);
+          leftInfo.score = (long long)mothership.getRobotPosition(leftOne) - (long long)DEBRIS_BONUS * leftSignal;
           leftInfo.robotNum = leftOne;
+          leftInfo.version = robotVersion[leftOne];
           pq.push(leftInfo);
         }
         if (rightOne != robot && rightOne != leftOne && mothership.getRobotPosition(rightOne) < maxSegment[rightOne])
@@ -167,22 +172,26 @@ SearchResult Search::findShipwreck()
           Location l2;
           l2.robot = rightOne;
           l2.segment = mothership.getRobotPosition(rightOne);
+          int rightSignal = seafloorSurvey.getSignalStrength(l2);
+          robotVersion[rightOne] = robotVersion[rightOne] + 1;
           RobotInfo rightInfo;
-          rightInfo.signal = seafloorSurvey.getSignalStrength(l2);
-          rightInfo.position = mothership.getRobotPosition(rightOne);
+          rightInfo.score = (long long)mothership.getRobotPosition(rightOne) - (long long)DEBRIS_BONUS * rightSignal;
           rightInfo.robotNum = rightOne;
+          rightInfo.version = robotVersion[rightOne];
           pq.push(rightInfo);
         }
       }
 
-     
-      if (drives < 4)
+      // get rid of old stuff on top of the queue so i can see who's really next
+      while (!pq.empty() && pq.top().version != robotVersion[pq.top().robotNum])
       {
-        keepGoing = true;
+        pq.pop();
       }
-      else if (pq.empty())
+
+  
+      if (pq.empty())
       {
-        keepGoing = true; // nobody else left lol
+        keepGoing = true; 
       }
       else
       {
@@ -190,8 +199,11 @@ SearchResult Search::findShipwreck()
         me.robot = robot;
         me.segment = mothership.getRobotPosition(robot);
         int mySignal = seafloorSurvey.getSignalStrength(me);
-        // keep going if theres debris around here and nobody else is better
-        if (mySignal > 0 && mySignal >= pq.top().signal)
+        long long myScore = (long long)mothership.getRobotPosition(robot) - (long long)DEBRIS_BONUS * mySignal;
+        long long bestOtherScore = pq.top().score;
+
+        // keep going unless somebody else is a lot better than me
+        if (myScore <= bestOtherScore + SWITCH_EXTRA)
         {
           keepGoing = true;
         }
@@ -202,21 +214,23 @@ SearchResult Search::findShipwreck()
       }
     }
 
-    // put the robot back in with its new position + signal (if its not done)
+    // put the robot back in with its new score (if its not done)
     if (mothership.getRobotPosition(robot) < maxSegment[robot])
     {
       Location loc;
       loc.robot = robot;
       loc.segment = mothership.getRobotPosition(robot);
+      int sig = seafloorSurvey.getSignalStrength(loc);
+      robotVersion[robot] = robotVersion[robot] + 1;
       RobotInfo putBack;
-      putBack.signal = seafloorSurvey.getSignalStrength(loc);
-      putBack.position = mothership.getRobotPosition(robot);
+      putBack.score = (long long)mothership.getRobotPosition(robot) - (long long)DEBRIS_BONUS * sig;
       putBack.robotNum = robot;
+      putBack.version = robotVersion[robot];
       pq.push(putBack);
     }
   }
 
-  // didnt find it :(
+  // didnt find it 
   SearchResult notFound;
   notFound.isFound = false;
   notFound.location = Location{};
